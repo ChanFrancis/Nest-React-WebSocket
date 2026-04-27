@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:15
+    container_name: chat-db
+    restart: always
+    environment:
+      POSTGRES_USER: francis
+      POSTGRES_PASSWORD: francis
+      POSTGRES_DB: chat
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U francis -d chat"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./back-nest-websocket
+    container_name: chat-api
+    restart: always
+    ports:
+      - "3005:3005"
+      - "5555:5555"
+    environment:
+      DATABASE_URL: postgresql://francis:francis@db:5432/chat
+    env_file:
+      - ./back-nest-websocket/.env
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./front-react-websocket
+    container_name: chat-front
+    restart: always
+    ports:
+      - "8000:80"
+    depends_on:
+      - backend
+
+  mailhog:
+    image: mailhog/mailhog
+    container_name: chat-mailhog
+    restart: always
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+volumes:
+  postgres_data:

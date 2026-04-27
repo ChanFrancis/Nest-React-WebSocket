@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  username        String    @unique
+  passwordHash    String
+  displayColor    String    @default("#4F46E5")
+  role            Role      @default(USER)
+  isEmailVerified Boolean   @default(false)
+  emailToken      String?
+  twoFactorCode   String?
+  twoFactorExpiry DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  messages        Message[]
+  reactions       Reaction[]
+  memberships     RoomMember[]
+  invitations     RoomInvitation[] @relation("InvitedUser")
+  invitedBy       RoomInvitation[] @relation("InviterUser")
+}
+
+model Room {
+  id        String      @id @default(uuid())
+  name      String
+  isPublic  Boolean     @default(true)
+  isGeneral Boolean     @default(false)
+  createdAt DateTime    @default(now())
+
+  members   RoomMember[]
+  messages  Message[]
+  invites   RoomInvitation[]
+}
+
+model RoomMember {
+  roomId            String
+  userId            String
+  canSeeHistoryFrom DateTime?
+
+  room              Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user              User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  joinedAt          DateTime @default(now())
+
+  @@id([roomId, userId])
+  @@index([userId])
+}
+
+model RoomInvitation {
+  id                String   @id @default(uuid())
+  roomId            String
+  invitedUserId     String
+  inviterUserId     String
+  allowHistory      Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  acceptedAt        DateTime?
+
+  room              Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  invitedUser       User @relation("InvitedUser", fields: [invitedUserId], references: [id], onDelete: Cascade)
+  inviterUser       User @relation("InviterUser", fields: [inviterUserId], references: [id], onDelete: Cascade)
+
+  @@index([roomId])
+  @@index([invitedUserId])
+}
+
+model Message {
+  id        String    @id @default(uuid())
+  roomId    String
+  authorId  String
+  content   String
+  createdAt DateTime  @default(now())
+
+  room      Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  reactions Reaction[]
+
+  @@index([roomId, createdAt])
+}
+
+model Reaction {
+  id        String   @id @default(uuid())
+  messageId String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now())
+
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+}
